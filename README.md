@@ -55,6 +55,24 @@ so a problem is reported before Terraform creates anything.
 - [examples/tenant/](./examples/tenant/) - the `tenant` submodule used directly
 - [examples/compartment/](./examples/compartment/) - the `compartment` submodule used directly
 
+## Upgrading to v1.13.4 or later
+
+OCI returns the identity domain's URL with `:443`. The Identity Domains API now answers `401` to
+calls on that URL, so `terraform plan` fails while refreshing the OAuth app, users, groups and
+trust. From v1.13.4 the module calls the domain without the port.
+
+The OCI provider reads those resources using the endpoint stored in state. After upgrading, if
+`plan` still fails with a `401` on an `oci_identity_domains_*` resource, run this once from the
+directory where you run `terraform plan`, with the same credentials:
+
+```sh
+./.terraform/modules/<module name>/scripts/strip-idcs-endpoint-port.sh
+```
+
+It needs `terraform` and `jq`. It lists the resources it will change and asks before writing.
+It changes nothing in OCI, only the endpoint stored in state, and keeps a backup of the state as it
+was. Existing resources are never replaced by the upgrade, whether or not you run it.
+
 ## Offboarding
 
 `terraform destroy` removes everything this module created. If the module also created the identity
