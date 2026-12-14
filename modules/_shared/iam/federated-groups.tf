@@ -39,6 +39,12 @@ resource "oci_identity_domains_group" "upwind_federated_mgmt_group" {
   depends_on = [
     oci_identity_domains_user.upwind_management_user
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 # Create an Identity Domain group for federated reader users
@@ -77,6 +83,12 @@ resource "oci_identity_domains_group" "upwind_federated_reader_group" {
   depends_on = [
     oci_identity_domains_user.upwind_ro_user
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 # Audit-logs group. Granted nothing here: terraform-oci-cloudlogs finds it by display name
@@ -112,6 +124,12 @@ resource "oci_identity_domains_group" "upwind_federated_cloudlogs_group" {
         value     = defined_tags.value
       }
     }
+  }
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
   }
 }
 

@@ -5,6 +5,9 @@
 # defaults add Oracle-Tags to the domain after create, so every re-apply rotated the OAuth client
 # credentials and broke the Upwind connection. These tests pin the endpoint as known through an
 # in-place domain update.
+#
+# OCI returns the domain URL with ":443", which the Identity Domains API now answers with 401. The
+# resources inside the domain use the URL without the port, while the OIDC issuer output keeps it.
 
 mock_provider "oci" {
   mock_resource "oci_identity_domain" {
@@ -36,7 +39,33 @@ variables {
   vault_endpoint_wait                = "0s"
 }
 
-run "create_the_onboarding" {}
+run "create_the_onboarding" {
+  assert {
+    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com"
+    error_message = "The resources inside the domain must use its URL without the port."
+  }
+
+  assert {
+    condition     = output.identity_domain_federation_info.oidc_issuer_url == "https://idcs-upwindtest.identity.oraclecloud.com:443"
+    error_message = "The OIDC issuer must stay the domain URL as OCI returns it, or the federation trusted on the Upwind side stops matching."
+  }
+}
+
+run "enabling_cloudlogs_creates_its_user_and_group_without_the_port" {
+  command = plan
+
+  variables {
+    enable_cloudlogs = true
+  }
+
+  assert {
+    condition = alltrue([
+      oci_identity_domains_user.cloudlogs_user[0].idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_group.upwind_federated_cloudlogs_group[0].idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+    ])
+    error_message = "The audit-logs user and group must be created on the domain URL without the port."
+  }
+}
 
 run "an_in_place_domain_update_keeps_the_domain_resources" {
   command = plan
@@ -47,18 +76,18 @@ run "an_in_place_domain_update_keeps_the_domain_resources" {
   }
 
   assert {
-    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443"
+    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com"
     error_message = "The OAuth app's endpoint must stay known when the domain is updated in place, or the app is replaced and its client credentials rotate."
   }
 
   assert {
     condition = alltrue([
-      oci_identity_domains_user.upwind_management_user.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
-      oci_identity_domains_user.upwind_ro_user.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
-      oci_identity_domains_user.cloudscanner_user[0].idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
-      oci_identity_domains_group.upwind_federated_mgmt_group.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
-      oci_identity_domains_group.upwind_federated_reader_group.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
-      oci_identity_domains_identity_propagation_trust.upwind_identity_domain_token_exchange_trust.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com:443",
+      oci_identity_domains_user.upwind_management_user.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_user.upwind_ro_user.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_user.cloudscanner_user[0].idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_group.upwind_federated_mgmt_group.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_group.upwind_federated_reader_group.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
+      oci_identity_domains_identity_propagation_trust.upwind_identity_domain_token_exchange_trust.idcs_endpoint == "https://idcs-upwindtest.identity.oraclecloud.com",
     ])
     error_message = "Every resource inside the domain must keep a known endpoint through an in-place domain update, or it is replaced."
   }
@@ -78,7 +107,7 @@ run "a_customer_supplied_domain_is_read_from_the_data_source" {
   }
 
   assert {
-    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443"
-    error_message = "With a customer-supplied domain, the endpoint must come from that domain."
+    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com"
+    error_message = "Moving to a customer-supplied domain must move the resources to that domain, even though they ignore endpoint changes."
   }
 }
