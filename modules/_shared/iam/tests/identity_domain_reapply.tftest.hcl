@@ -111,3 +111,55 @@ run "a_customer_supplied_domain_is_read_from_the_data_source" {
     error_message = "Moving to a customer-supplied domain must move the resources to that domain, even though they ignore endpoint changes."
   }
 }
+
+# An install from before v1.13.4 has ":443" in state while the config now has no port. These two
+# runs build that state and check that plan keeps the stored endpoint instead of replacing the
+# resources. They use a customer-supplied domain because its data source is read on every plan,
+# so the first run can return the URL with the port doubled and leave ":443" in state after
+# trimsuffix. Their own state_key keeps them apart from the runs above.
+run "an_install_from_before_the_fix_has_the_port_in_state" {
+  state_key = "upgrade"
+
+  variables {
+    oci_domain_id        = "ocid1.domain.oc1..customer"
+    identity_domain_name = "Default"
+  }
+
+  override_data {
+    target = data.oci_identity_domain.upwind_identity_domain
+    values = { url = "https://idcs-customer.identity.oraclecloud.com:443:443" }
+  }
+
+  assert {
+    condition     = oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443"
+    error_message = "This run must leave the endpoint with the port in state, as an install from before v1.13.4 has it."
+  }
+}
+
+run "upgrading_keeps_the_endpoint_in_state_and_replaces_nothing" {
+  state_key = "upgrade"
+  command   = plan
+
+  variables {
+    oci_domain_id        = "ocid1.domain.oc1..customer"
+    identity_domain_name = "Default"
+  }
+
+  assert {
+    condition     = local.identity_domain_url == "https://idcs-customer.identity.oraclecloud.com"
+    error_message = "The config must now use the domain URL without the port."
+  }
+
+  assert {
+    condition = alltrue([
+      oci_identity_domains_app.upwind_identity_domain_oidc_client.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_user.upwind_management_user.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_user.upwind_ro_user.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_user.cloudscanner_user[0].idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_group.upwind_federated_mgmt_group.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_group.upwind_federated_reader_group.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+      oci_identity_domains_identity_propagation_trust.upwind_identity_domain_token_exchange_trust.idcs_endpoint == "https://idcs-customer.identity.oraclecloud.com:443",
+    ])
+    error_message = "Every resource inside the domain must keep the endpoint in state on upgrade. A new endpoint replaces it and rotates the OAuth client credentials."
+  }
+}
