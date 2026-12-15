@@ -66,12 +66,21 @@ The OCI provider reads those resources using the endpoint stored in state. After
 directory where you run `terraform plan`, with the same credentials:
 
 ```sh
-./.terraform/modules/<module name>/scripts/strip-idcs-endpoint-port.sh
+./.terraform/modules/<module name>/scripts/strip-idcs-endpoint-port.sh module.<module name>
 ```
 
-It needs `terraform` and `jq`. It lists the resources it will change and asks before writing.
-It changes nothing in OCI, only the endpoint stored in state, and keeps a backup of the state as it
-was. Existing resources are never replaced by the upgrade, whether or not you run it.
+Pass the module's address as it appears in `terraform state list`, for example `module.upwind`. The
+script changes only resources inside that module. An identity-domain resource you manage outside it
+is listed and left alone, because its config still has `:443` and changing its state would make
+`plan` replace it.
+
+It needs `terraform` and `jq`. It lists the resources it will change and asks before writing. When
+it can't ask, for example in CI, run it with `--yes`. It changes nothing in OCI, only the endpoint
+stored in state. Existing resources are never replaced by the upgrade, whether or not you run it.
+
+It keeps a backup of the state as it was, in the current directory and readable only by you. The
+backup holds secrets in plain text, including the OAuth client secret, so delete it or move it
+somewhere safe once `plan` works.
 
 ## Offboarding
 
