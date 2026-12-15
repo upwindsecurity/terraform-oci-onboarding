@@ -24,7 +24,15 @@ locals {
   # resource with pending changes is deferred to apply, so any in-place update to the domain (such as
   # OCI's tag defaults adding Oracle-Tags after create) made the endpoint unknown and replaced the
   # OAuth app, users, groups and trust on every re-apply, rotating the client credentials.
-  identity_domain_url = local.should_create_domain ? one(oci_identity_domain.upwind_identity_domain[*].url) : one(data.oci_identity_domain.upwind_identity_domain[*].url)
+  identity_domain_url_raw = local.should_create_domain ? one(oci_identity_domain.upwind_identity_domain[*].url) : one(data.oci_identity_domain.upwind_identity_domain[*].url)
+
+  # OCI returns the domain URL with ":443". Since December 2026 the Identity Domains API answers 401
+  # to calls on that URL and 200 without the port, so the resources inside the domain use it without
+  # the port. The provider reads and updates them on the endpoint in state, not in config, and
+  # changing the endpoint replaces them. So each ignores idcs_endpoint changes: an existing install
+  # is never replaced. An install whose state still holds ":443" needs
+  # scripts/strip-idcs-endpoint-port.sh run once.
+  identity_domain_url = trimsuffix(local.identity_domain_url_raw, ":443")
 }
 
 
@@ -37,6 +45,13 @@ locals {
 data "oci_identity_domain" "upwind_identity_domain" {
   count     = local.should_create_domain ? 0 : 1
   domain_id = var.oci_domain_id
+}
+
+# The domain the resources inside it belong to. They ignore idcs_endpoint changes, see
+# local.identity_domain_url. Replacing this when the domain changes replaces them, so they still
+# move to a new domain.
+resource "terraform_data" "identity_domain" {
+  triggers_replace = local.should_create_domain ? one(oci_identity_domain.upwind_identity_domain[*].id) : var.oci_domain_id
 }
 
 # Create Identity Domain for workload identity federation
@@ -122,6 +137,12 @@ resource "oci_identity_domains_app" "upwind_identity_domain_oidc_client" {
   }
 
   depends_on = [oci_identity_domain.upwind_identity_domain]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 # Create Identity Domain user for management operations
@@ -166,6 +187,12 @@ resource "oci_identity_domains_user" "upwind_management_user" {
     oci_identity_user.upwind_management_user,
     oci_identity_domain.upwind_identity_domain
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 resource "oci_identity_domains_user" "upwind_ro_user" {
@@ -208,6 +235,12 @@ resource "oci_identity_domains_user" "upwind_ro_user" {
     oci_identity_user.upwind_ro_user,
     oci_identity_domain.upwind_identity_domain
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 resource "oci_identity_domains_user" "cloudscanner_user" {
@@ -251,6 +284,12 @@ resource "oci_identity_domains_user" "cloudscanner_user" {
     oci_identity_user.cloudscanner_user,
     oci_identity_domain.upwind_identity_domain
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 # Audit-logs user: no classic oci_identity_user counterpart, since nothing signs in as one.
@@ -295,6 +334,12 @@ resource "oci_identity_domains_user" "cloudlogs_user" {
   depends_on = [
     oci_identity_domain.upwind_identity_domain
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 resource "oci_identity_domains_identity_propagation_trust" "upwind_identity_domain_token_exchange_trust" {
@@ -337,6 +382,12 @@ resource "oci_identity_domains_identity_propagation_trust" "upwind_identity_doma
     oci_identity_domains_user.upwind_ro_user,
     oci_identity_domains_app.upwind_identity_domain_oidc_client
   ]
+
+  # See local.identity_domain_url.
+  lifecycle {
+    ignore_changes       = [idcs_endpoint]
+    replace_triggered_by = [terraform_data.identity_domain]
+  }
 }
 
 
