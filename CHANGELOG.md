@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.13.2](https://github.com/upwindsecurity/terraform-oci-onboarding/compare/v1.13.1...v1.13.2) (2026-12-03)
+
+### Bug Fixes
+
+* **UP-17587:** Add Canada Region ([#92](https://github.com/upwindsecurity/terraform-oci-onboarding/issues/92)) ([deae65d](https://github.com/upwindsecurity/terraform-oci-onboarding/commit/deae65dce277dd623f1deabac42c6ac7963d503b))
+
 ## [1.4.3](https://github.com/upwindsecurity/terraform-oci-onboarding/compare/v1.4.2...v1.4.3) (2026-02-24)
 
 ### Bug Fixes
