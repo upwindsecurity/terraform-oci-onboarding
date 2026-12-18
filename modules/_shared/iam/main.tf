@@ -36,3 +36,22 @@ locals {
 data "oci_identity_region_subscriptions" "tenancy_regions" {
   tenancy_id = var.oci_tenancy_id
 }
+
+locals {
+  # Null when the subscriptions list has no home region entry.
+  tenancy_home_region = one([
+    for rs in data.oci_identity_region_subscriptions.tenancy_regions.region_subscriptions :
+    rs.region_name if rs.is_home_region
+  ])
+}
+
+# IAM resources (policies, groups, dynamic groups, identity domains) can only be written in the
+# tenancy's home region, so stop at plan time instead of failing part way through an apply.
+resource "terraform_data" "validate_home_region" {
+  lifecycle {
+    precondition {
+      condition     = var.oci_region == local.tenancy_home_region
+      error_message = "oci_region (${var.oci_region}) must be the tenancy's home region (${coalesce(local.tenancy_home_region, "unknown")}). IAM resources can only be created in the home region."
+    }
+  }
+}

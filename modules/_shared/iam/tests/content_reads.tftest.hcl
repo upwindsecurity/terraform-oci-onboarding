@@ -1,4 +1,14 @@
 mock_provider "oci" {
+  # The default oci_region (us-ashburn-1) is the tenancy's home region.
+  mock_data "oci_identity_region_subscriptions" {
+    defaults = {
+      region_subscriptions = [
+        { region_name = "us-ashburn-1", is_home_region = true, region_key = "IAD", state = "READY" },
+        { region_name = "us-phoenix-1", is_home_region = false, region_key = "PHX", state = "READY" },
+      ]
+    }
+  }
+
   mock_data "oci_identity_domain" {
     defaults = {
       id  = "ocid1.domain.oc1..upwindtest"
