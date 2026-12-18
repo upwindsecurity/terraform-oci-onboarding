@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.13.5](https://github.com/upwindsecurity/terraform-oci-onboarding/compare/v1.13.4...v1.13.5) (2026-12-18)
+
+### Bug Fixes
+
+* **UP-19896:** fail the plan when oci_region is not the tenancy home region ([#98](https://github.com/upwindsecurity/terraform-oci-onboarding/issues/98)) ([90cf811](https://github.com/upwindsecurity/terraform-oci-onboarding/commit/90cf811b6d42811ca9e790b1157edcd0f8c57c1e))
+
 ## [1.4.3](https://github.com/upwindsecurity/terraform-oci-onboarding/compare/v1.4.2...v1.4.3) (2026-02-24)
 
 ### Bug Fixes
